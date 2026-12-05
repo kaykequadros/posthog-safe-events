@@ -1,0 +1,86 @@
+{
+  "name": "posthog-safe-events",
+  "version": "0.1.0",
+  "description": "Typed event catalog, PII scrubbing and a lint rule for PostHog. Unofficial.",
+  "keywords": [
+    "posthog",
+    "analytics",
+    "privacy",
+    "pii",
+    "lgpd",
+    "gdpr",
+    "zod",
+    "typescript",
+    "eslint-plugin"
+  ],
+  "license": "MIT",
+  "author": "Kayke Quadros",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaykequadros/posthog-safe-events.git"
+  },
+  "bugs": "https://github.com/kaykequadros/posthog-safe-events/issues",
+  "homepage": "https://github.com/kaykequadros/posthog-safe-events#readme",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./eslint": {
+      "types": "./dist/eslint/index.d.ts",
+      "default": "./dist/eslint/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check:package": "publint --strict && attw --pack . --profile esm-only",
+    "verify": "npm run format:check && npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run check:package",
+    "prepublishOnly": "npm run verify"
+  },
+  "peerDependencies": {
+    "eslint": "^9.0.0 || ^10.0.0",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.1",
+    "@types/estree": "^1.0.11",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "fast-check": "^4.11.0",
+    "globals": "^17.15.0",
+    "jiti": "^2.7.0",
+    "posthog-js": "^1.457.11",
+    "posthog-node": "^6.7.0",
+    "prettier": "^3.10.2",
+    "publint": "^0.3.25",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}
