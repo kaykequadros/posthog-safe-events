@@ -23,9 +23,11 @@ That product also taught the less obvious half of the lesson, which is in [ADR 0
 
 ## Install
 
-Not published to npm yet. To try it, clone the repository and run `npm install && npm run build`.
+```bash
+npm install posthog-safe-events zod
+```
 
-It requires Node.js 22.12 or later and Zod 4.
+It requires Node.js 22.12 or later and Zod 4. The lint rule needs ESLint 9 or 10.
 
 ## Usage
 
