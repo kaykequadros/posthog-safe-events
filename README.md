@@ -166,7 +166,7 @@ This is defence in depth, not a compliance guarantee. Keep personal data out of 
 
 ## How this relates to PostHog's schema management
 
-PostHog has [schema management](https://posthog.com/docs/product-analytics/schema-management), which can generate a typed client from schemas defined in PostHog and enforce them at ingestion. If you want PostHog to be the source of truth, use that.
+PostHog has [schema management](https://posthog.com/docs/product-analytics/schema-management), which generates a typed client (TypeScript, Go or Python) from event schemas defined in PostHog. If you want PostHog to be the source of truth, use that.
 
 This package takes a different angle:
 
