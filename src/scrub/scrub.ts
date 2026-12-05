@@ -102,6 +102,8 @@ interface ResolvedOptions {
   readonly onIdentityPii: ((key: string, detectorNames: readonly string[]) => void) | undefined;
 }
 
+const REDACTION_MARKER = /\[redacted:[^\]]*\]/g;
+
 const normalizeKey = (key: string): string => key.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function resolve(options: ScrubOptions): ResolvedOptions {
@@ -127,7 +129,9 @@ const PERSON_PROPERTY_KEYS: ReadonlySet<string> = new Set(['$set', '$set_once', 
 function isSensitiveKey(key: string, options: ResolvedOptions): boolean {
   // `$` keys belong to PostHog: `$feature/verify-email` is a feature flag, not an email.
   if (key.startsWith('$')) return false;
-  const normalized = normalizeKey(key);
+  // A key already redacted (`[redacted:email]`) holds no personal data any more;
+  // without this, a second pass would drop it because it ends with "email".
+  const normalized = normalizeKey(key.replace(REDACTION_MARKER, ''));
   return (
     options.exactKeys.has(normalized) ||
     options.keySuffixes.some((suffix) => normalized.endsWith(suffix))
