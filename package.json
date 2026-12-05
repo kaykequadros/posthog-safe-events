@@ -1,6 +1,6 @@
 {
   "name": "posthog-safe-events",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed event catalog, PII scrubbing and a lint rule for PostHog. Unofficial.",
   "keywords": [
     "posthog",

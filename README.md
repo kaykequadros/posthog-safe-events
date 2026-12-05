@@ -121,7 +121,7 @@ If your code holds the client under other names, list them with `clientNames` an
 Numbers are checked before they are redacted, which keeps false positives low:
 
 - CPF and CNPJ matches must have valid check digits.
-- Card numbers must pass Luhn, start with 2 to 6 and have 15 to 19 digits, so millisecond timestamps never match.
+- Card numbers must pass Luhn, start with 2 to 6, have 15 to 19 digits and be written as cards are printed (contiguous, in groups of four, or 4-6-5), so millisecond timestamps and lists of small numbers never match.
 - Digit runs joined to letters, dots or dashes (UUIDs, hashes, decimals) are left alone, and compact `YYYYMMDDHHMMSS` timestamps are not taken for CNPJs.
 
 Some things are kept on purpose:
@@ -157,6 +157,7 @@ This is defence in depth, not a compliance guarantee. Keep personal data out of 
 - Path segments made of words, like `/patients/maria-silva`, look the same as route names. Send your router's route template when you can.
 - Numbers are not pattern-checked, only strings. A document number sent as a number gets through.
 - A 15 to 19 digit ID that starts with 2 to 6 can pass Luhn by chance and be redacted as a card.
+- Card numbers grouped in other ways, such as `41 11 1111 1111 1111`, are not detected.
 - Emails with rare characters in the local part, such as `!` or `{`, are not detected.
 - Object keys are scrubbed too, because heatmap data is keyed by URL. When two keys become the same, arrays are concatenated; otherwise the first value wins.
 - Group properties sent by `group()` are scrubbed like person properties, so a group's `name` is dropped. Send a non-personal label under another key if you need one.

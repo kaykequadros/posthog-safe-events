@@ -18,7 +18,7 @@ interface Plugin extends ESLint.Plugin {
  * export default [posthogSafeEvents.configs.recommended];
  */
 const plugin: Plugin = {
-  meta: { name: 'posthog-safe-events', version: '0.1.0' },
+  meta: { name: 'posthog-safe-events', version: '0.1.1' },
   rules,
   configs: {
     recommended: {
