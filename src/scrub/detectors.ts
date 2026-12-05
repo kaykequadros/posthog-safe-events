@@ -110,13 +110,18 @@ export const cnpjDetector: Detector = {
 };
 
 /**
- * Payment card numbers: 15 to 19 digits, optionally grouped by spaces or dashes,
- * starting with 2 to 6 (the major networks) and passing Luhn. Starting digits of
+ * Payment card numbers, 15 to 19 digits starting with 2 to 6 (the major
+ * networks) and passing Luhn, written the way cards are printed: contiguous,
+ * in groups of four (with up to three more digits at the end), or as American
+ * Express's 4-6-5. Groups are separated by a space or a dash. Starting digits of
  * 1 are excluded on purpose, so millisecond timestamps are never matched.
  */
 export const cardDetector: Detector = {
   name: 'card',
-  pattern: new RegExp(`${START}[2-6](?:[ -]?\\d){14,18}${END}`, 'g'),
+  pattern: new RegExp(
+    `${START}[2-6](?:\\d{14,18}|\\d{3}(?:[ -]\\d{4}){3}(?:[ -]\\d{1,3})?|\\d{3}[ -]\\d{6}[ -]\\d{5})${END}`,
+    'g',
+  ),
   validate: (match) => {
     const length = onlyDigits(match).length;
     return length >= 15 && length <= 19 && passesLuhn(match);
@@ -144,39 +149,108 @@ export const defaultDetectors: readonly Detector[] = [
 export const redactionMarker = (detectorName: string): string => `[redacted:${detectorName}]`;
 
 const globalCopies = new WeakMap<RegExp, RegExp>();
+const stickyCopies = new WeakMap<RegExp, RegExp>();
+
+function copyWithFlag(pattern: RegExp, flag: 'g' | 'y', cache: WeakMap<RegExp, RegExp>): RegExp {
+  let copy = cache.get(pattern);
+  if (copy === undefined) {
+    copy = new RegExp(pattern.source, `${pattern.flags.replace(/[gy]/g, '')}${flag}`);
+    cache.set(pattern, copy);
+  }
+  return copy;
+}
 
 /** Returns a global, non-sticky version of a pattern, so every match is found. */
 function asGlobal(pattern: RegExp): RegExp {
-  if (pattern.global && !pattern.sticky) return pattern;
-  let copy = globalCopies.get(pattern);
-  if (copy === undefined) {
-    copy = new RegExp(pattern.source, `${pattern.flags.replace(/[gy]/g, '')}g`);
-    globalCopies.set(pattern, copy);
+  return pattern.global && !pattern.sticky ? pattern : copyWithFlag(pattern, 'g', globalCopies);
+}
+
+/** True when a match may end right before `index`: the next character does not continue a token. */
+function canEndAt(value: string, index: number): boolean {
+  const next = value[index];
+  if (next === undefined) return true;
+  if (/[0-9A-Za-z-]/.test(next)) return false;
+  return !(next === '.' && /\d/.test(value[index + 1] ?? ''));
+}
+
+/**
+ * Looks for a validated match that starts at `start` and ends before `end`, for
+ * when the longest match there failed validation: `4111 1111 1111 1111 123` is
+ * not a card, but its first sixteen digits are.
+ */
+function shorterValidMatch(
+  value: string,
+  start: number,
+  end: number,
+  detector: Detector,
+  validate: (match: string) => boolean,
+): number | undefined {
+  const sticky = copyWithFlag(detector.pattern, 'y', stickyCopies);
+  // One character of context is enough for the lookbehinds the built-in patterns use.
+  const from = Math.max(0, start - 1);
+  for (let stop = end - 1; stop > start; stop -= 1) {
+    if (!canEndAt(value, stop)) continue;
+    sticky.lastIndex = start - from;
+    const match = sticky.exec(value.slice(from, stop));
+    if (match?.[0].length === stop - start && validate(match[0])) return stop;
   }
-  return copy;
+  return undefined;
+}
+
+/**
+ * Finds the spans of `value` that `detector` recognises and validates. When a
+ * match fails validation, shorter matches from the same start are tried, and the
+ * search resumes one character later rather than after the rejected match: a
+ * rejected `2 4111 1111 1111 1111` must not hide the card inside it.
+ */
+function findValidated(value: string, detector: Detector): [number, number][] {
+  const pattern = asGlobal(detector.pattern);
+  const { validate } = detector;
+  const spans: [number, number][] = [];
+  pattern.lastIndex = 0;
+  for (let match = pattern.exec(value); match !== null; match = pattern.exec(value)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (end === start) {
+      pattern.lastIndex = start + 1;
+      continue;
+    }
+    if (validate === undefined || validate(match[0])) {
+      spans.push([start, end]);
+      continue;
+    }
+    const stop = shorterValidMatch(value, start, end, detector, validate);
+    if (stop === undefined) {
+      pattern.lastIndex = start + 1;
+    } else {
+      spans.push([start, stop]);
+      pattern.lastIndex = stop;
+    }
+  }
+  return spans;
 }
 
 /** Replaces every validated match of every detector in `value`. */
 export function redactString(value: string, detectors: readonly Detector[]): string {
   let result = value;
   for (const detector of detectors) {
-    result = result.replace(asGlobal(detector.pattern), (match) =>
-      detector.validate === undefined || detector.validate(match)
-        ? redactionMarker(detector.name)
-        : match,
-    );
+    const spans = findValidated(result, detector);
+    if (spans.length === 0) continue;
+    const parts: string[] = [];
+    let last = 0;
+    for (const [start, end] of spans) {
+      parts.push(result.slice(last, start), redactionMarker(detector.name));
+      last = end;
+    }
+    parts.push(result.slice(last));
+    result = parts.join('');
   }
   return result;
 }
 
 /** Returns the names of the detectors that match somewhere in `value`. */
 export function detectPii(value: string, detectors: readonly Detector[]): string[] {
-  const found: string[] = [];
-  for (const detector of detectors) {
-    const matches = value.match(asGlobal(detector.pattern)) ?? [];
-    if (matches.some((match) => detector.validate === undefined || detector.validate(match))) {
-      found.push(detector.name);
-    }
-  }
-  return found;
+  return detectors
+    .filter((detector) => findValidated(value, detector).length > 0)
+    .map((detector) => detector.name);
 }
