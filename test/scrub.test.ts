@@ -37,6 +37,21 @@ describe('scrubProperties: what must not leave', () => {
     });
   });
 
+  it('cleans query strings and sensitive keys inside arrays of objects, at any depth', () => {
+    const result = scrubProperties({
+      items: [
+        { target: 'https://a.io/x?email=a@b.co', email: 'a@b.co', qty: 2 },
+        ['/r/42?cpf=52998224725', 'ok'],
+        'ping a@b.co',
+      ],
+      deep: { list: [{ pages: [{ url: 'https://a.io/p?token=s3cr3t#maria@example.com' }] }] },
+    });
+    expect(result).toEqual({
+      items: [{ target: 'https://a.io/x', qty: 2 }, ['/r/:id', 'ok'], 'ping [redacted:email]'],
+      deep: { list: [{ pages: [{ url: 'https://a.io/p' }] }] },
+    });
+  });
+
   it('applies custom detectors and sensitive keys', () => {
     const result = scrubProperties(
       { note: 'call +5531999998888', clinic_code: 'abc' },
@@ -170,6 +185,12 @@ describe('scrubProperties: keys', () => {
     expect(scrubProperties({ votes: { 'a@b.co': 1, other: 2 } })).toEqual({
       votes: { '[redacted:email]': 1, other: 2 },
     });
+  });
+
+  it('is stable when a key was itself redacted (found by fast-check)', () => {
+    const once = scrubProperties({ '0@0.AA': 0 });
+    expect(once).toEqual({ '[redacted:email]': 0 });
+    expect(scrubProperties(once)).toEqual(once);
   });
 
   it('keeps the first value when two non-array values collide', () => {

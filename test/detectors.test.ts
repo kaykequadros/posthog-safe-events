@@ -63,6 +63,12 @@ describe('redactString with the default detectors', () => {
     [`ends a sentence ${CPF}.`, 'ends a sentence [redacted:cpf].'],
     [`card ${VISA}`, 'card [redacted:card]'],
     [`card ${AMEX}`, 'card [redacted:card]'],
+    ['card 4111-1111-1111-1111', 'card [redacted:card]'],
+    ['card 3782 822463 10005', 'card [redacted:card]'],
+    // A rejected longer match must not hide the card inside it (found by fast-check).
+    [`2 ${VISA} `, '2 [redacted:card] '],
+    [`order 12 ${VISA}`, 'order 12 [redacted:card]'],
+    [`${VISA} 123`, '[redacted:card] 123'],
   ])('redacts %j', (input, expected) => {
     expect(redact(input)).toBe(expected);
   });
@@ -80,6 +86,7 @@ describe('redactString with the default detectors', () => {
     ['a compact timestamp', '20261205000057'],
     ['a decimal', '0.4111111111111111'],
     ['a UUID whose first groups pass Luhn', '41111111-1111-1111-abcd-123456789012'],
+    ['a list of small numbers', '2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23'],
   ])('keeps %s', (_label, input) => {
     expect(redact(input)).toBe(input);
   });
@@ -114,6 +121,8 @@ describe('performance', () => {
     ['many @ signs', 'a@'.repeat(100_000)],
     ['a long domain', `x@${'b.'.repeat(100_000)}`],
     ['many digits', '1 '.repeat(100_000)],
+    ['many card-shaped groups failing Luhn', '2222 '.repeat(50_000)],
+    ['many digit pairs', '2 4'.repeat(70_000)],
   ])('stays linear on %s', (_label, input) => {
     const start = performance.now();
     redactString(input, [...defaultDetectors, phoneDetector]);

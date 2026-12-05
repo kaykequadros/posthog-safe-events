@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
+### Fixed
+
+- A card number next to another group of digits (`2 4111 1111 1111 1111`) was not redacted: the longer match failed Luhn and the search skipped past it. Rejected matches now fall back to shorter matches from the same start and to later starts.
+- Card numbers are matched in the formats cards are printed in (contiguous, groups of four, or 4-6-5), so a list of small numbers is no longer read as a card.
+- Scrubbing was not idempotent when a key had been redacted: a second pass dropped `[redacted:email]` because it ends with "email".
+
+### Tests
+
+- Property test that hides personal data at random depths, inside arrays and objects, as raw and percent-encoded URL query values, in fragments and in `href` attributes.
+- Example test for query strings and sensitive keys inside arrays of objects.
+- The leak property test checks the scrubbed strings rather than their JSON, where an escaped line break could look like an email.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added
